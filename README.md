@@ -133,3 +133,78 @@ minidds/
 ├─ demo.sh     一键演示
 └─ docs/       README 截图
 ```
+
+## ROS 2 单向桥接
+
+在原有 MiniDDS 发布订阅的基础上，加了一个 ROS 2 单向桥接节点。
+
+- **消息转发**：桥接节点订阅 MiniDDS 的 `imu`，把话题名、序号和正文用 Tab 拼成字符串，再以 `std_msgs/msg/String` 发布到 ROS 2，默认话题是 `/minidds/imu`。
+- **启动方式**：支持启动时用 `output_topic` 指定 ROS 2 输出话题，也可以用 `bridge.launch.py` 启动桥接节点。
+- **验收脚本**：`verify_bridge.py` 在 ROS 2 订阅端核对收到的条数、顺序和正文。
+
+### 编译
+
+实测环境是 Ubuntu 22.04.5 LTS 和 ROS 2 Humble。编译需要 C++17 编译器、CMake、Protobuf 开发库及 `protoc`、`colcon` 和 `ament_cmake`。验收脚本需要 `rclpy`。
+
+在仓库根目录执行：
+
+```bash
+source /opt/ros/humble/setup.bash
+repo_dir="$PWD"
+
+cmake -S "$repo_dir" -B "$repo_dir/build"
+cmake --build "$repo_dir/build" -j2
+
+mkdir -p "$repo_dir/build/ros2_ws"
+cd "$repo_dir/build/ros2_ws"
+colcon build --base-paths "$repo_dir/ros2_bridge" --packages-select minidds_ros2_bridge
+```
+
+### 跑一轮
+
+开四个终端，都从仓库根目录开始。B 和 C 先各执行一次：
+
+```bash
+source /opt/ros/humble/setup.bash
+source ./build/ros2_ws/install/local_setup.bash
+export ROS_DOMAIN_ID=41
+```
+
+| 顺序 | 终端 | 命令 |
+| --- | --- | --- |
+| 1 | A · MiniDDS 服务端 | `./build/minidds_server 8000` |
+| 2 | C · 桥接节点 | `ros2 run minidds_ros2_bridge bridge_node` |
+| 3 | B · ROS 2 验收脚本 | `python3 ros2_bridge/tools/verify_bridge.py --rounds 1` |
+| 4 | D · MiniDDS 发布者 | `./build/publisher 8000 imu 5` |
+
+桥接节点会向 MiniDDS 服务端订阅 `imu`。A 打出 `SUB imu` 后再启动 B，等 B 打出 `READY`，就在 D 发一次。脚本会在 ROS 2 接收端核对条数、顺序和正文。通过时显示：
+
+```text
+ROUND 1 PASS: 5/5, seq 0..4, exact text
+```
+
+### 换输出话题
+
+停掉 C 里原来的桥，再用 `output_topic` 指定新话题。B 也订阅这个话题：
+
+```bash
+# C
+ros2 run minidds_ros2_bridge bridge_node --ros-args -p output_topic:=/minidds/imu_test
+
+# B
+python3 ros2_bridge/tools/verify_bridge.py --rounds 1 --topic /minidds/imu_test
+```
+
+D 还是发 `imu`。`output_topic` 只控制 ROS 2 出口，换话题需要重启桥。
+
+### 用 launch 启动
+
+C 也可以用下面这条命令启动桥，默认仍发布到 `/minidds/imu`：
+
+```bash
+ros2 launch minidds_ros2_bridge bridge.launch.py
+```
+
+默认话题和自定义话题都在本机通过了 5 条消息的验收。用 `launch` 启动时，连续两轮都通过了，每轮 5 条。
+
+当前只转发 `imu`，正文限 256 字节以内的可打印 ASCII。MiniDDS 服务端断开后桥会退出，服务端恢复后需要手动重启桥。

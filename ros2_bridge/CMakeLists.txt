@@ -4,6 +4,7 @@ project(minidds_ros2_bridge LANGUAGES CXX)
 find_package(ament_cmake REQUIRED)
 find_package(rclcpp REQUIRED)
 find_package(std_msgs REQUIRED)
+find_package(rcl_interfaces REQUIRED)
 find_package(Protobuf REQUIRED)
 
 get_filename_component(MINIDDS_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/.." ABSOLUTE)
@@ -14,7 +15,7 @@ target_compile_features(bridge_node PRIVATE cxx_std_17)
 target_link_libraries(bridge_node minidds_input)
 
 
-ament_target_dependencies(bridge_node rclcpp std_msgs)
+ament_target_dependencies(bridge_node rclcpp std_msgs rcl_interfaces)
 install(TARGETS bridge_node DESTINATION lib/${PROJECT_NAME})
 
 add_library(minidds_input STATIC
@@ -26,5 +27,5 @@ target_include_directories(minidds_input PUBLIC src "${CMAKE_CURRENT_BINARY_DIR}
 target_link_libraries(minidds_input PUBLIC protobuf::libprotobuf)
 
 
-
+install(DIRECTORY launch DESTINATION share/${PROJECT_NAME})
 ament_package()

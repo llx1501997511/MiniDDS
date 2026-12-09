@@ -3,3 +3,4 @@ build/
 *.pb.h
 *.pb.cc
 compile_commands.json
+__pycache__/

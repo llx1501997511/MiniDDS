@@ -7,12 +7,21 @@
 #include "minidds_receiver.hpp"
 #include "rclcpp/rclcpp.hpp"
 #include "std_msgs/msg/string.hpp"
+#include "rcl_interfaces/msg/parameter_descriptor.hpp"
 
 
 int main(int argc,char ** argv){
     rclcpp::init(argc,argv);
     const auto node=std::make_shared<rclcpp::Node>("minidds_bridge");
-    const auto publisher=node->create_publisher<std_msgs::msg::String>("/minidds/imu",10);
+
+    rcl_interfaces::msg::ParameterDescriptor setting;
+    setting.read_only = true;
+    setting.description = "ROS 2 output topic, set at node startup";
+    //第一个output_topic，是在代码当变量用的，而第一个参数output_topic是给终端输入参数用的
+    const auto output_topic =
+        node->declare_parameter<std::string>("output_topic", "/minidds/imu", setting);
+    const auto publisher =
+        node->create_publisher<std_msgs::msg::String>(output_topic, 10);
 
     rclcpp::executors::SingleThreadedExecutor executor;
     executor.add_node(node);
