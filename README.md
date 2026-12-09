@@ -133,6 +133,7 @@ minidds/
 ├─ src/        实现 + main
 ├─ examples/   publisher / subscriber / bench
 ├─ tests/      单元测试 + 压测脚本
+├─ ros2_bridge/  ROS 2 桥接节点、启动文件和验收脚本
 ├─ demo.sh     一键演示
 └─ docs/       README 截图
 ```
